@@ -1,13 +1,9 @@
 import { useState } from 'react';
 import { User, Heart, Activity, AlertCircle } from 'lucide-react';
-import { supabase, UserProfile } from '../../lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 
-interface ProfileSetupProps {
-  onComplete: () => void;
-}
-
-export default function ProfileSetup({ onComplete }: ProfileSetupProps) {
+export default function ProfileSetup({ onComplete }) {
   const { user } = useAuth();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -33,16 +29,16 @@ export default function ProfileSetup({ onComplete }: ProfileSetupProps) {
     medical_history: '',
   });
 
-  const updateField = (field: string, value: any) => {
+  const updateField = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
 
     try {
-      const profileData: any = {
+      const profileData = {
         id: user?.id,
         full_name: formData.full_name,
         email: formData.email,

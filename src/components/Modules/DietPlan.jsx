@@ -1,30 +1,18 @@
 import { useState, useEffect } from 'react';
-import { Calendar, Target, Dumbbell, Plus, ChevronRight } from 'lucide-react';
-import { supabase, DietPlan as DietPlanType } from '../../lib/supabase';
+import { Calendar, Target, Dumbbell, Plus, ChevronRight, Sparkles } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
-
-interface Meal {
-  name: string;
-  calories: number;
-  items: string[];
-}
-
-interface DayPlan {
-  day: number;
-  meals: {
-    breakfast: Meal;
-    lunch: Meal;
-    dinner: Meal;
-    snacks: Meal;
-  };
-}
+import { useGemini } from '../../hooks/useGemini';
 
 export default function DietPlan() {
   const { user } = useAuth();
+  const { getDietPlan, loading: aiLoading, error: aiError } = useGemini();
   const [showForm, setShowForm] = useState(false);
-  const [plans, setPlans] = useState<DietPlanType[]>([]);
-  const [selectedPlan, setSelectedPlan] = useState<DietPlanType | null>(null);
+  const [plans, setPlans] = useState([]);
+  const [selectedPlan, setSelectedPlan] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [profile, setProfile] = useState(null);
+  const [aiSuggestion, setAiSuggestion] = useState(null);
   const [formData, setFormData] = useState({
     goal: 'weight_loss',
     duration: 7,
@@ -36,7 +24,27 @@ export default function DietPlan() {
 
   useEffect(() => {
     loadPlans();
+    loadProfile();
   }, [user]);
+
+  const loadProfile = async () => {
+    if (!user) return;
+
+    const { data } = await supabase
+      .from('user_profiles')
+      .select('*')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (data) {
+      setProfile(data);
+      setFormData((prev) => ({
+        ...prev,
+        currentWeight: data.weight_kg?.toString() || '',
+        activityLevel: data.activity_level || 'moderate',
+      }));
+    }
+  };
 
   const loadPlans = async () => {
     if (!user) return;
@@ -50,14 +58,31 @@ export default function DietPlan() {
     if (data) setPlans(data);
   };
 
-  const generateDietPlan = async (e: React.FormEvent) => {
+  const generateAISuggestion = async () => {
+    const dietaryGoals = {
+      goal: formData.goal,
+      currentWeight: formData.currentWeight,
+      targetWeight: formData.targetWeight,
+      duration: formData.duration,
+      workoutRoutine: formData.workoutRoutine,
+      activityLevel: formData.activityLevel,
+    };
+
+    const suggestion = await getDietPlan(profile, dietaryGoals);
+    if (suggestion) {
+      setAiSuggestion(suggestion);
+    }
+  };
+
+  const generateDietPlan = async (e) => {
     e.preventDefault();
     setLoading(true);
 
-    const days: DayPlan[] = [];
+    // Generate meal plan data
+    const days = [];
+    const isWeightLoss = formData.goal === 'weight_loss';
 
     for (let i = 1; i <= formData.duration; i++) {
-      const isWeightLoss = formData.goal === 'weight_loss';
       const caloriesPerMeal = isWeightLoss ? 300 : 450;
 
       days.push({
@@ -111,6 +136,7 @@ export default function DietPlan() {
       workout_routine: formData.workoutRoutine,
       activity_level: formData.activityLevel,
       plan_data: days,
+      ai_suggestion: aiSuggestion,
     };
 
     const { data, error } = await supabase
@@ -123,6 +149,7 @@ export default function DietPlan() {
       setPlans([data, ...plans]);
       setSelectedPlan(data);
       setShowForm(false);
+      setAiSuggestion(null);
     }
 
     setLoading(false);
@@ -136,8 +163,11 @@ export default function DietPlan() {
             <Calendar className="w-8 h-8 text-white" />
           </div>
           <div>
-            <h1 className="text-3xl font-bold text-gray-800">Diet Plan Generator</h1>
-            <p className="text-gray-600">Create personalized meal plans for your goals</p>
+            <h1 className="text-3xl font-bold text-gray-800 flex items-center gap-2">
+              Diet Plan Generator
+              <Sparkles className="w-6 h-6 text-blue-500" />
+            </h1>
+            <p className="text-gray-600">Create AI-powered personalized meal plans for your goals</p>
           </div>
         </div>
 
@@ -153,6 +183,12 @@ export default function DietPlan() {
       {showForm && (
         <div className="bg-white/80 backdrop-blur-lg rounded-2xl p-6 border border-gray-200 shadow-sm">
           <h3 className="text-xl font-bold text-gray-800 mb-6">Create New Diet Plan</h3>
+
+          {aiError && (
+            <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm">
+              {aiError}
+            </div>
+          )}
 
           <form onSubmit={generateDietPlan} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -245,6 +281,15 @@ export default function DietPlan() {
                 Cancel
               </button>
               <button
+                type="button"
+                onClick={generateAISuggestion}
+                disabled={aiLoading || !formData.currentWeight || !formData.targetWeight}
+                className="px-6 py-3 bg-gradient-to-r from-violet-500 to-purple-600 text-white rounded-xl font-semibold hover:shadow-lg disabled:opacity-50 flex items-center gap-2"
+              >
+                <Sparkles className="w-5 h-5" />
+                {aiLoading ? 'Generating...' : 'Get AI Suggestions'}
+              </button>
+              <button
                 type="submit"
                 disabled={loading}
                 className="flex-1 bg-gradient-to-r from-blue-500 to-cyan-600 text-white py-3 rounded-xl font-semibold hover:shadow-lg disabled:opacity-50"
@@ -253,6 +298,18 @@ export default function DietPlan() {
               </button>
             </div>
           </form>
+
+          {aiSuggestion && (
+            <div className="mt-6 p-4 bg-violet-50 border border-violet-200 rounded-xl">
+              <h4 className="text-lg font-semibold text-violet-900 mb-3 flex items-center gap-2">
+                <Sparkles className="w-5 h-5" />
+                AI Nutritionist Suggestions
+              </h4>
+              <div className="text-violet-800 whitespace-pre-line text-sm">
+                {aiSuggestion}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -302,8 +359,20 @@ export default function DietPlan() {
             {selectedPlan.duration_days}-Day Meal Plan
           </h3>
 
+          {selectedPlan.ai_suggestion && (
+            <div className="mb-6 p-4 bg-violet-50 border border-violet-200 rounded-xl">
+              <h4 className="text-lg font-semibold text-violet-900 mb-3 flex items-center gap-2">
+                <Sparkles className="w-5 h-5" />
+                AI Nutritionist Suggestions
+              </h4>
+              <div className="text-violet-800 whitespace-pre-line text-sm">
+                {selectedPlan.ai_suggestion}
+              </div>
+            </div>
+          )}
+
           <div className="space-y-6">
-            {(selectedPlan.plan_data as DayPlan[]).map((day) => (
+            {selectedPlan.plan_data.map((day) => (
               <div key={day.day} className="border border-gray-200 rounded-xl p-6">
                 <h4 className="text-lg font-bold text-gray-800 mb-4">Day {day.day}</h4>
 

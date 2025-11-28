@@ -1,31 +1,17 @@
 import { useState, useEffect } from 'react';
-import { UtensilsCrossed, Search, AlertCircle, Heart, Flame, Clock } from 'lucide-react';
-import { supabase, UserProfile } from '../../lib/supabase';
+import { UtensilsCrossed, Search, AlertCircle, Heart, Flame, Clock, Sparkles } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
-
-interface Recipe {
-  id: string;
-  name: string;
-  ingredients: string[];
-  nutrition: {
-    calories: number;
-    protein: number;
-    carbs: number;
-    fat: number;
-    sodium: number;
-  };
-  tags: string[];
-  warnings: string[];
-  prepTime: number;
-  difficulty: string;
-}
+import { useGemini } from '../../hooks/useGemini';
 
 export default function RecipeRecommendation() {
   const { user } = useAuth();
-  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const { getRecipes, loading: aiLoading, error: aiError } = useGemini();
+  const [profile, setProfile] = useState(null);
   const [ingredients, setIngredients] = useState('');
-  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [recipes, setRecipes] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [aiRecommendations, setAiRecommendations] = useState(null);
 
   useEffect(() => {
     loadProfile();
@@ -49,7 +35,28 @@ export default function RecipeRecommendation() {
     setLoading(true);
     const ingredientList = ingredients.split(',').map(i => i.trim());
 
-    const mockRecipes: Recipe[] = [
+    // Get AI recommendations
+    const preferences = {
+      ingredients: ingredients,
+      mealType: 'Any',
+    };
+
+    const restrictions = {
+      has_diabetes: profile?.has_diabetes,
+      has_heart_condition: profile?.has_heart_condition,
+      has_hypertension: profile?.has_hypertension,
+      has_kidney_disease: profile?.has_kidney_disease,
+      dietary_restrictions: profile?.dietary_restrictions,
+      allergies: profile?.allergies,
+    };
+
+    const aiResult = await getRecipes(preferences, restrictions);
+    if (aiResult) {
+      setAiRecommendations(aiResult);
+    }
+
+    // Generate mock recipes as fallback/supplement
+    const mockRecipes = [
       {
         id: '1',
         name: 'Grilled Chicken Salad',
@@ -83,7 +90,7 @@ export default function RecipeRecommendation() {
     ];
 
     const enhancedRecipes = mockRecipes.map(recipe => {
-      const warnings: string[] = [];
+      const warnings = [];
 
       if (profile?.has_hypertension && recipe.nutrition.sodium > 300) {
         warnings.push('High sodium - monitor portion size');
@@ -104,6 +111,7 @@ export default function RecipeRecommendation() {
       user_id: user?.id,
       ingredients: ingredientList,
       results: enhancedRecipes,
+      ai_recommendations: aiResult,
     });
 
     setRecipes(enhancedRecipes);
@@ -117,8 +125,11 @@ export default function RecipeRecommendation() {
           <UtensilsCrossed className="w-8 h-8 text-white" />
         </div>
         <div>
-          <h1 className="text-3xl font-bold text-gray-800">Recipe Recommendations</h1>
-          <p className="text-gray-600">Personalized recipes based on your health profile</p>
+          <h1 className="text-3xl font-bold text-gray-800 flex items-center gap-2">
+            Recipe Recommendations
+            <Sparkles className="w-6 h-6 text-emerald-500" />
+          </h1>
+          <p className="text-gray-600">AI-powered personalized recipes based on your health profile</p>
         </div>
       </div>
 
@@ -126,6 +137,13 @@ export default function RecipeRecommendation() {
         <label className="block text-sm font-medium text-gray-700 mb-3">
           Enter Available Ingredients (comma-separated)
         </label>
+
+        {aiError && (
+          <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm">
+            {aiError}
+          </div>
+        )}
+
         <div className="flex gap-3">
           <input
             type="text"
@@ -136,11 +154,11 @@ export default function RecipeRecommendation() {
           />
           <button
             onClick={generateRecipes}
-            disabled={loading}
+            disabled={loading || aiLoading}
             className="px-6 py-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-xl font-semibold hover:shadow-lg transform hover:-translate-y-0.5 transition-all disabled:opacity-50 flex items-center gap-2"
           >
             <Search className="w-5 h-5" />
-            {loading ? 'Searching...' : 'Find Recipes'}
+            {loading || aiLoading ? 'Searching...' : 'Find Recipes'}
           </button>
         </div>
       </div>
@@ -158,6 +176,20 @@ export default function RecipeRecommendation() {
               .filter(Boolean)
               .join(', ') || 'general wellness'}
           </p>
+        </div>
+      )}
+
+      {aiRecommendations && (
+        <div className="bg-white/80 backdrop-blur-lg rounded-2xl p-6 border border-gray-200 shadow-sm">
+          <h3 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+            <Sparkles className="w-6 h-6 text-emerald-500" />
+            AI-Powered Recipe Recommendations
+          </h3>
+          <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
+            <div className="text-emerald-900 whitespace-pre-line text-sm">
+              {aiRecommendations}
+            </div>
+          </div>
         </div>
       )}
 
@@ -222,10 +254,10 @@ export default function RecipeRecommendation() {
         ))}
       </div>
 
-      {recipes.length === 0 && !loading && (
+      {recipes.length === 0 && !loading && !aiLoading && (
         <div className="text-center py-12">
           <UtensilsCrossed className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-          <p className="text-gray-600">Enter ingredients to get personalized recipe recommendations</p>
+          <p className="text-gray-600">Enter ingredients to get AI-powered personalized recipe recommendations</p>
         </div>
       )}
     </div>

@@ -1,12 +1,7 @@
 import { Home, UtensilsCrossed, Calendar, TrendingUp, FileText, MessageCircle, User, LogOut } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 
-interface SidebarProps {
-  activeModule: string;
-  onModuleChange: (module: string) => void;
-}
-
-export default function Sidebar({ activeModule, onModuleChange }: SidebarProps) {
+export default function Sidebar({ activeModule, onModuleChange }) {
   const { signOut } = useAuth();
 
   const menuItems = [

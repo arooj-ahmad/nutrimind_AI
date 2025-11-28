@@ -1,16 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Activity, Heart, TrendingUp, Calendar, Shield, Sparkles } from 'lucide-react';
-import { supabase, UserProfile } from '../../lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 
-interface HomeProps {
-  onModuleChange: (module: string) => void;
-}
-
-export default function Home({ onModuleChange }: HomeProps) {
+export default function Home({ onModuleChange }) {
   const { user } = useAuth();
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [bmi, setBmi] = useState<number | null>(null);
+  const [profile, setProfile] = useState(null);
+  const [bmi, setBmi] = useState(null);
 
   useEffect(() => {
     loadProfile();
@@ -35,7 +31,7 @@ export default function Home({ onModuleChange }: HomeProps) {
     }
   };
 
-  const getBmiCategory = (bmi: number) => {
+  const getBmiCategory = (bmi) => {
     if (bmi < 18.5) return { label: 'Underweight', color: 'text-blue-600', bg: 'bg-blue-50' };
     if (bmi < 25) return { label: 'Normal', color: 'text-green-600', bg: 'bg-green-50' };
     if (bmi < 30) return { label: 'Overweight', color: 'text-amber-600', bg: 'bg-amber-50' };

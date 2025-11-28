@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
 import { TrendingUp, Plus, Calendar, AlertCircle, TrendingDown, Minus } from 'lucide-react';
-import { supabase, WeightProgress } from '../../lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 
 export default function ProgressTracker() {
   const { user } = useAuth();
-  const [progress, setProgress] = useState<WeightProgress[]>([]);
+  const [progress, setProgress] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
@@ -29,7 +29,7 @@ export default function ProgressTracker() {
     if (data) setProgress(data);
   };
 
-  const addProgress = async (e: React.FormEvent) => {
+  const addProgress = async (e) => {
     e.preventDefault();
     setLoading(true);
 

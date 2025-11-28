@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
 import { User, Edit2, Save, X } from 'lucide-react';
-import { supabase, UserProfile } from '../../lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 
 export default function ProfileView() {
   const { user } = useAuth();
-  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [profile, setProfile] = useState(null);
   const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
