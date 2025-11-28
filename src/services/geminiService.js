@@ -59,7 +59,12 @@ async function callGeminiAPI(prompt) {
   });
 
   if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
+    let errorData = {};
+    try {
+      errorData = await response.json();
+    } catch (parseError) {
+      console.error('Failed to parse error response:', parseError);
+    }
     throw new Error(errorData.error?.message || `API request failed with status ${response.status}`);
   }
 
