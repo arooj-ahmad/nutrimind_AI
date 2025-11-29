@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Activity } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useNavigate } from 'react-router-dom';
 
 export default function Login() {
+  const navigate = useNavigate();
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -18,8 +20,10 @@ export default function Login() {
     try {
       if (isLogin) {
         await signIn(email, password);
+        navigate("/dashboard"); // 🔥 Auto redirect after login
       } else {
         await signUp(email, password);
+        navigate("/dashboard"); // 🔥 Redirect after signup
       }
     } catch (err) {
       setError(err.message || 'An error occurred');
